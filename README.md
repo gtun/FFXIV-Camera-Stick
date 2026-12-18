@@ -56,6 +56,12 @@ Ctrl and Alt still reach the game as normal, so they keep working as your hotbar
 | Nothing | Mouse cursor (push further for 2× and 3× speed) |
 | **Left Ctrl** | Slower cursor |
 | **Left Ctrl + Alt** | Slowest cursor, for precise work |
+| **Caps Lock** | **Arrow keys** once you push past halfway (one press, then repeats faster the further you push). Shift/Ctrl still apply, so Caps Lock + Shift selects text. Tap, then hold Caps Lock for Home/End/PgUp/PgDn. |
+| **Shift** | **Scroll**, up/down or left/right, once the stick reads full push, about halfway through its travel on this stick (speeds up the longer you hold it). One direction per push: whichever direction you reach first, so a slightly crooked push doesn't scroll sideways too. Set `AXIS_LOCK := false` to allow diagonal scrolling. |
+
+Caps Lock is read from a separate NavKeys script that owns that key and posts message `0x8123` to this script when its layers are held (0 = released, 1 = arrows, 2 = Home/End/PgUp/PgDn). Without such a script, the Caps Lock mode does nothing.
+
+Caps Lock and Shift leave FFXIV alone by default; set `ARROWS_AND_SCROLL_IN_FFXIV := true` in the script to use them in the game too.
 
 **Clicking the stick in (mouse mode):** quick press = left click, press and hold still for half a second = right click, press and move = left-button drag.
 
@@ -175,6 +181,8 @@ All at the top of [`firmware/code.py`](firmware/code.py). Save the file on **CIR
 | `LONG_PRESS` | `0.5` | Seconds to hold the stick in for a right click |
 | `DRAG_START` | `8` | Pixels the cursor moves while pressed before it counts as a drag |
 
+The arrow-key and scroll settings (`ARROW_THRESHOLD`, `ARROW_DELAY`, `ARROW_RATE_MIN`/`MAX`, `SCROLL_THRESHOLD`, `SCROLL_RAMP`, `SCROLL_MIN`/`MAX`, `AXIS_LOCK`) are at the top of `camera-stick.ahk`. Right-click its tray icon and choose **Reload Script** after changing them.
+
 If you hold the joystick board in a different orientation, swap `GP26`/`GP27` in the `pin_v`/`pin_h` lines, or change the sign on `h` or `v` in the main loop.
 
 ---
@@ -191,6 +199,7 @@ The modifier logic is all in [`autohotkey/camera-stick.ahk`](autohotkey/camera-s
 | `M` | Mouse, normal speed |
 | `P` | Mouse, slower |
 | `S` | Mouse, slowest |
+| `J` | Stream: the board sends the stick position back as `J<h>,<v>` lines, and the script turns it into arrow keys or scrolling |
 
 Edit `Update()` to pick a different mode for a different key, or change `ffxiv_dx11.exe` to use the stick the same way in another game.
 
@@ -218,6 +227,7 @@ Edit `Update()` to pick a different mode for a different key, or change `ffxiv_d
 - **Camera / walk:** sends the values as the gamepad's right or left stick.
 - **Zoom/tilt:** FFXIV's zoom and tilt are keybinds, not axes, so the board taps the keys. It presses them for a share of each 0.15 s cycle that grows with how far you push, which gives slow, medium and fast zoom.
 - **Mouse:** moves the cursor at a speed set by the mode and by how far you push. Fractions of a pixel carry over between loops, so slow movement stays smooth.
+- **Stream:** sends nothing to Windows; it reports the stick position over the serial port, and the script sends the arrow keys or wheel clicks. Scrolling is done by the script because Windows apps treat Shift + wheel as sideways scrolling: the script lets go of Shift for just those wheel clicks.
 
 `camera-stick.ahk` checks the active window and your Ctrl/Alt keys whenever one of those keys goes up or down, plus every 250 ms as a safety net. When the right mode changes, it writes one letter to the board's serial port. If the board is unplugged it keeps retrying, and when the script exits it puts the stick back on camera.
 

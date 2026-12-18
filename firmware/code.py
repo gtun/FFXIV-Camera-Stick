@@ -88,8 +88,11 @@ print("Centers:", center_v, center_h)
 
 # Modes: R = camera (right stick), L = walk (left stick), Z = zoom/tilt keys
 # Outside FFXIV: M = mouse, P = slower (Left Ctrl), S = slowest (Left Ctrl + Alt)
+# J = stream: the board only reports the stick position on the command port
+#     ("J<h>,<v>" lines) and AutoHotkey turns it into arrow keys or scrolling
 MODES = {"R": b"camera\r\n", "L": b"walk\r\n", "Z": b"zoom/tilt\r\n",
-         "M": b"mouse\r\n", "P": b"mouse slower\r\n", "S": b"mouse slowest\r\n"}
+         "M": b"mouse\r\n", "P": b"mouse slower\r\n", "S": b"mouse slowest\r\n",
+         "J": b"stream\r\n"}
 MOUSE_MODES = "MPS"
 mouse_x = 0.0         # fractional pixels carried between loops
 mouse_y = 0.0
@@ -97,6 +100,8 @@ mouse_btn = 0         # mouse button the board is holding down (1 = left, 2 = ri
 click = "idle"        # idle / pending / drag / done
 press_t = 0.0
 press_moved = 0
+last_stream = None    # last stick position sent in stream mode
+last_stream_t = 0.0
 
 def mouse_report(btn, dx=0, dy=0):
     global mouse_btn
@@ -124,6 +129,7 @@ while True:
             c = chr(ch).upper()
             if c in MODES:
                 mode = c
+                last_stream = None    # send the position right away
                 link.write(MODES[c])
 
     h = -scale(read(pin_h), center_h)  # left/right reads backwards, so flip it
@@ -133,7 +139,7 @@ while True:
     in_mouse = mode in MOUSE_MODES
 
     # Gamepad
-    if in_mouse:       # outside FFXIV: no gamepad input at all
+    if in_mouse or mode == "J":  # mouse/stream: no gamepad input at all
         pad = struct.pack("<Hbbbb", 0, 0, 0, 0, 0)
     elif mode == "L":  # walk: left stick
         pad = struct.pack("<Hbbbb", buttons, h, v, 0, 0)
@@ -148,6 +154,18 @@ while True:
             last_pad = pad
         except OSError:
             pass  # USB not ready yet; try again next loop
+
+    # Stream mode: report the stick position (on change, and every 0.1 s
+    # so AutoHotkey knows the board is still there)
+    if mode == "J" and link is not None:
+        stick = (h, v)
+        if (stick != last_stream and now - last_stream_t >= 0.01) or now - last_stream_t >= 0.1:
+            try:
+                link.write(("J%d,%d\n" % stick).encode())
+            except OSError:
+                pass
+            last_stream = stick
+            last_stream_t = now
 
     # Keys (Alt mode only): left/right = zoom, up/down = tilt
     keys = []
